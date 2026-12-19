@@ -24,3 +24,50 @@
   outline: 3px solid #ffffff;
   outline-offset: 2px;
 }
+
+.letter-slot {
+  /* no text-selection, callout menu or blue tap flash when holding a slot on a phone */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Slot whose yellow letters are being edited (after a press-and-hold) */
+.letter-slot.editing {
+  border-color: #b59f3b;
+  outline: 3px solid #b59f3b;
+  outline-offset: 2px;
+}
+
+.letter-slot-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: clamp(50px, 14vw, 62px);
+}
+
+/* Letters that are in the word but not in this slot */
+.slot-yellows {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  min-height: 20px;
+  width: 100%;
+}
+
+.slot-yellow-chip {
+  width: 18px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background-color: #b59f3b;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  user-select: none;
+}

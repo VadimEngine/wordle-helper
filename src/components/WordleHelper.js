@@ -3,9 +3,12 @@ import '../styles/WordleHelper.css';
 import LetterSlot from './LetterSlot';
 import MarkingRadio from './MarkingRadio';
 import Keyboard from './Keyboard';
+import ResultsPanel from './ResultsPanel';
+import { getPermutations } from '../utils/permutations';
 import wordleWords from '../data/wordle1.json';
 
 const SLOT_COUNT = 5;
+const MAX_PERMUTATIONS_SHOWN = 1000;
 const emptyYellows = () => Array.from({ length: SLOT_COUNT }, () => []);
 
 const WordleHelper = () => {
@@ -13,8 +16,9 @@ const WordleHelper = () => {
   const [selectedSlot, setSelectedSlot] = useState(0);
   const [selectedColor, setSelectedColor] = useState(null);
   const [keyMarks, setKeyMarks] = useState({});
-  const [showCount, setShowCount] = useState(false);
-  const [wordsOpen, setWordsOpen] = useState(false);
+  const [showPermutations, setShowPermutations] = useState(false);
+  const [validOnly, setValidOnly] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
   // Per slot: letters that are in the word but NOT in that slot (a yellow
   // tile in that column). Edited by holding a slot, then tapping keys.
   const [slotYellows, setSlotYellows] = useState(emptyYellows);
@@ -101,8 +105,9 @@ const WordleHelper = () => {
     setEditingSlot(null);
     setSelectedSlot(0);
     setSelectedColor(null);
-    setShowCount(false);
-    setWordsOpen(false);
+    setShowPermutations(false);
+    setValidOnly(false);
+    setListOpen(false);
   };
 
   const handleKeyClick = (letter) => {
@@ -121,7 +126,7 @@ const WordleHelper = () => {
   }, [slots]);
 
   const matchingWords = useMemo(() => {
-    if (!showCount) return [];
+    if (!showPermutations || !validOnly) return [];
 
     return wordleWords.filter(word => {
       const w = word.toLowerCase();
@@ -147,7 +152,25 @@ const WordleHelper = () => {
 
       return true;
     });
-  }, [slots, keyMarks, slotYellows, showCount]);
+  }, [slots, keyMarks, slotYellows, showPermutations, validOnly]);
+
+  // What the list below the keyboard holds: `total` may be larger than `sample`
+  const results = useMemo(() => {
+    if (!showPermutations) return { total: 0, sample: [] };
+    if (validOnly) return { total: matchingWords.length, sample: matchingWords };
+    return getPermutations(slots, keyMarks, slotYellows, MAX_PERMUTATIONS_SHOWN);
+  }, [showPermutations, validOnly, matchingWords, slots, keyMarks, slotYellows]);
+
+  // Letters known to be in the word, for colouring the list
+  const requiredLetters = useMemo(() => new Set([
+    ...Object.keys(keyMarks).filter(l => keyMarks[l] !== 'dark'),
+    ...slotYellows.flat(),
+  ]), [keyMarks, slotYellows]);
+
+  const handleShowPermutations = (checked) => {
+    setShowPermutations(checked);
+    setListOpen(false);   // always start with just the count
+  };
 
   // What the keyboard shows. While a slot's yellows are being edited, only
   // that slot's letters are lit so it is clear what a tap will add or remove;
@@ -158,11 +181,6 @@ const WordleHelper = () => {
     lists.forEach(list => list.forEach(l => { colors[l] = 'yellow'; }));
     return editingSlot !== null ? colors : { ...colors, ...keyMarks };
   }, [slotYellows, editingSlot, keyMarks]);
-
-  // Close word list when show count is unchecked
-  useEffect(() => {
-    if (!showCount) setWordsOpen(false);
-  }, [showCount]);
 
   return (
     <div className="wordle-helper">
@@ -185,13 +203,11 @@ const WordleHelper = () => {
       </div>
 
       <div className="yellow-edit-bar">
-        {editingSlot !== null ? (
+        {editingSlot !== null && (
           <>
             <span>Yellow letters for slot {editingSlot + 1}: tap keys to add or remove</span>
             <button className="yellow-edit-done" onClick={() => setEditingSlot(null)}>Done</button>
           </>
-        ) : (
-          <span className="yellow-edit-hint">Hold a slot to set its yellow letters</span>
         )}
       </div>
 
@@ -202,41 +218,21 @@ const WordleHelper = () => {
           <MarkingRadio color="green"  selected={selectedColor === 'green'}  onChange={() => handleColorChange('green')} />
           <button className="reset-button" onClick={handleReset}>Reset</button>
         </div>
-
-        <div className="count-row">
-          <label className="show-count-label">
-            <input
-              type="checkbox"
-              checked={showCount}
-              onChange={(e) => setShowCount(e.target.checked)}
-            />
-            <span>Show Count</span>
-          </label>
-          {showCount && (
-            <button
-              className="count-badge"
-              onClick={() => setWordsOpen(o => !o)}
-              title={wordsOpen ? 'Hide words' : 'Show words'}
-            >
-              {matchingWords.length}
-              <span className="count-arrow">{wordsOpen ? '▲' : '▼'}</span>
-            </button>
-          )}
-        </div>
-
-        {wordsOpen && (
-          <div className="word-list">
-            {matchingWords.length === 0
-              ? <span className="word-list-empty">No matches</span>
-              : matchingWords.map(w => (
-                  <span key={w} className="word-chip">{w}</span>
-                ))
-            }
-          </div>
-        )}
       </div>
 
       <Keyboard onLetterClick={handleKeyClick} keyColors={keyColors} />
+
+      <ResultsPanel
+        results={results}
+        slots={slots}
+        requiredLetters={requiredLetters}
+        showPermutations={showPermutations}
+        onShowPermutations={handleShowPermutations}
+        validOnly={validOnly}
+        onValidOnly={setValidOnly}
+        listOpen={listOpen}
+        onToggleList={() => setListOpen(o => !o)}
+      />
     </div>
   );
 };
